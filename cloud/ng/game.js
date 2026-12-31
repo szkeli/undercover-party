@@ -12,22 +12,25 @@ async function poll(){if(polling||busy)return;polling=true;try{let d=await req()
 function join(){act('join',{name:$('name').value})}
 function hit(id,index){if(confirm('确认这张牌已触发？扣除一条命并换牌。'))act('hit',{id,index})}
 function copy(){let link=location.origin+location.pathname;navigator.clipboard?.writeText(link).then(()=>error('已复制玩家链接')).catch(()=>prompt('复制玩家链接',link))||prompt('复制玩家链接',link)}
-function hearts(n){return '<div class="hearts">'+Array.from({length:5},(_,i)=>'<span class="'+(i<n?'':'lost')+'">♥</span>').join('')+'</div>'}
-function paper(me){let n=me.lives;return '<div class="paper-wrap"><div class="tape">'+paw+'</div><div class="paper pop"><div class="paper-label">禁止行为 · 第 '+Math.min(5,6-n)+' 张</div><div class="ngword">'+(n?esc(me.card):'已出局')+'</div>'+hearts(n)+'</div></div>'}
+function maxLives(){return S?.max_lives??5}
+function chosenLives(){return Number(localStorage.getItem(prefix+'lives')||'2')}
+function startGame(){act('start',{lives:chosenLives()})}
+function hearts(n){return '<div class="hearts">'+Array.from({length:maxLives()},(_,i)=>'<span class="'+(i<n?'':'lost')+'">♥</span>').join('')+'</div>'}
+function paper(me){let n=me.lives;return '<div class="paper-wrap"><div class="tape">'+paw+'</div><div class="paper pop"><div class="paper-label">禁止行为 · 第 '+Math.min(maxLives(),maxLives()+1-n)+' 张</div><div class="ngword">'+(n?esc(me.card):'已出局')+'</div>'+hearts(n)+'</div></div>'}
 function form(h){return '<form class="'+(h?'hostform':'join')+'" onsubmit="event.preventDefault();join()"><input id="name" maxlength="18" autocomplete="off" placeholder="输入名字或序号" required><button class="'+(h?'':'primary')+'">加入游戏</button></form>'}
 function home(){return '<a class="muted" href="../'+(host?'?host=1#'+encodeURIComponent(key):'')+'">← 谁是卧底</a>'}
 function render(){let s=S,o='';if(!s){$('app').innerHTML='<div class="center"><h1>害你在心口难开</h1><p class="sub">正在连接服务器…</p>'+btn('重新连接','location.reload()','plain')+'</div>';return}
 let me=s.me,p=s.players,phase=s.phase;
-if(!host){if(!me)o='<div class="center"><h1 class="title">害你在心口难开</h1><p class="sub">五张牌 · 五条命</p>'+form(false)+'<div style="margin-top:24px">'+home()+'</div></div>';
+if(!host){if(!me)o='<div class="center"><h1 class="title">害你在心口难开</h1><p class="sub">每张牌一条命</p>'+form(false)+'<div style="margin-top:24px">'+home()+'</div></div>';
 else if(phase==='lobby')o='<div class="center"><div class="eyebrow">已入场</div><h1 class="title">'+esc(me.name)+'</h1><p class="sub">等待房主开始</p></div>';
 else if(phase==='finished')o='<div class="center"><h1 class="title">游戏结束</h1><div class="paper-wrap"><div class="tape">'+paw+'</div><div class="paper"><div class="paper-label">获胜者</div><div class="ngword">'+esc(s.winner)+'</div>'+hearts(me.lives)+'</div></div><p class="hint">等待下一局</p></div>';
 else o='<div class="ng-card-screen"><div class="eyebrow">'+esc(me.name)+'</div>'+paper(me)+(me.lives?holdButton(me):'')+'<p class="hint">屏幕朝外 · 不要偷看自己的牌</p></div>'}
 else{
 o='<div class="hosthead"><h1>害你在心口难开</h1><span class="badge">房主</span></div><div class="status">第 '+s.round+' 局 · '+({lobby:'等待入场',playing:'进行中',finished:'已结束'}[phase])+'</div><div style="margin-top:12px">'+home()+'</div>';
-o+='<div class="section"><div class="section-head"><h2>玩家名单</h2><span class="count">'+p.length+' / 8</span></div><div class="seat-grid">'+Array.from({length:8},(_,i)=>{let v=p[i];return v?'<div class="seat '+(!v.lives?'out ':'')+(me?.id===v.id?'self':'')+'"><b>'+esc(v.name)+'</b><small>'+(me?.id===v.id?'你 · ':'')+v.lives+' / 5 命</small>'+(phase==='lobby'?btn('移除',"act('kick',{id:'"+v.id+"'})",''):phase==='playing'&&v.lives?btn('−1 命',"hit('"+v.id+"',"+(5-v.lives)+")",''):'')+'</div>':'<div class="seat empty">＋</div>'}).join('')+'</div>'+btn('复制玩家入口','copy()','secondary')+'</div>';
+o+='<div class="section"><div class="section-head"><h2>玩家名单</h2><span class="count">'+p.length+' / 8</span></div><div class="seat-grid">'+Array.from({length:8},(_,i)=>{let v=p[i];return v?'<div class="seat '+(!v.lives?'out ':'')+(me?.id===v.id?'self':'')+'"><b>'+esc(v.name)+'</b><small>'+(me?.id===v.id?'你 · ':'')+v.lives+' / '+maxLives()+' 命</small>'+(phase==='lobby'?btn('移除',"act('kick',{id:'"+v.id+"'})",''):phase==='playing'&&v.lives?btn('−1 命',"hit('"+v.id+"',"+(maxLives()-v.lives)+")",''):'')+'</div>':'<div class="seat empty">＋</div>'}).join('')+'</div>'+btn('复制玩家入口','copy()','secondary')+'</div>';
 if(!me&&phase==='lobby')o+='<div class="section"><h2 style="margin-bottom:10px">我也参加</h2>'+form(true)+'</div>';
 if(me&&phase==='playing'){o+='<div class="section"><h2>我的卡牌</h2>'+btn('展示我的牌（屏幕朝外）','show=true;render()','secondary')+'</div>';if(show)o+='<div class="ngoverlay"><div class="ng-card-screen"><div class="eyebrow">'+esc(me.name)+'</div>'+paper(me)+(me.lives?holdButton(me):'')+btn('返回房主控制台','show=false;render()','plain ng-back')+'</div></div>'}
-let controls=phase==='lobby'?btn('随机发牌 · 开始游戏',"act('start')"):phase==='finished'?'<h2>获胜者：'+esc(s.winner)+'</h2>'+btn('开始新一局',"act('reset')"):btn('撤销上一次扣命',"act('undo')",'secondary')+btn('结束并结算',"if(confirm('现在结束？'))act('finish')",'secondary');
+let controls=phase==='lobby'?'<div class="inline"><span class="muted">每人生命次数</span><select id="life-count" onchange="localStorage.setItem(prefix+\'lives\',this.value)">'+Array.from({length:10},(_,i)=>'<option value="'+(i+1)+'" '+(i+1===chosenLives()?'selected':'')+'>'+(i+1)+' 次</option>').join('')+'</select></div>'+btn('随机发牌 · 开始游戏','startGame()'):phase==='finished'?'<h2>获胜者：'+esc(s.winner)+'</h2>'+btn('开始新一局',"act('reset')"):btn('撤销上一次扣命',"act('undo')",'secondary')+btn('结束并结算',"if(confirm('现在结束？'))act('finish')",'secondary');
 controls+=btn('刷新对局（保留玩家）',"if(confirm('重新开始本局？'))act('reset')",'secondary')+btn('清空房间',"if(confirm('清除全部玩家？'))act('clear')",'plain danger');
 o+='<div class="section controls"><h2>游戏控制</h2>'+controls+'</div>';if(s.history.length)o+='<div class="section"><h2>扣命记录</h2>'+s.history.slice(-10).reverse().map(h=>'<div class="row"><span>'+esc(h.name)+'</span><span class="count">剩余 '+h.lives+' 命</span></div>').join('')+'</div>';
 }
