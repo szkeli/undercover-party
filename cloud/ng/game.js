@@ -34,10 +34,9 @@ o+='<div class="section controls"><h2>游戏控制</h2>'+controls+'</div>';if(s.
 cancelHold();let name=$('name')?.value,focus=document.activeElement?.id;$('app').innerHTML=o;if($('name')&&name!==undefined){$('name').value=name;if(focus==='name')$('name').focus()}
 }
 
-let holdTimer=null,holdElement=null,holdStart=null;
-function holdButton(me){return '<button type="button" class="ng-hold" data-id="'+me.id+'" data-index="'+me.index+'"><span>长按 1 秒 · 扣一命 / 换牌</span></button>'}
-function cancelHold(){clearTimeout(holdTimer);holdTimer=null;if(holdElement)holdElement.classList.remove('holding');holdElement=null;holdStart=null}
-document.addEventListener('pointerdown',e=>{let b=e.target.closest('.ng-hold');if(!b||busy||!e.isPrimary||e.button!==0)return;e.preventDefault();cancelHold();holdElement=b;holdStart={x:e.clientX,y:e.clientY};b.classList.add('holding');try{b.setPointerCapture(e.pointerId)}catch(_){};const id=b.dataset.id,index=Number(b.dataset.index);holdTimer=setTimeout(()=>{cancelHold();if(S?.phase==='playing'&&S.me?.id===id&&S.me?.index===index&&!busy){if(navigator.vibrate)navigator.vibrate(60);act('hit',{id,index})}},1000)});
-document.addEventListener('pointermove',e=>{if(holdStart&&Math.hypot(e.clientX-holdStart.x,e.clientY-holdStart.y)>25)cancelHold()});
-for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,cancelHold);document.addEventListener('contextmenu',e=>{if(e.target.closest('.ng-hold'))e.preventDefault()});document.addEventListener('visibilitychange',cancelHold);window.addEventListener('blur',cancelHold);
+let tapTimer=null,tapElement=null,tapAt=0,tapKey='';
+function holdButton(me){return '<button type="button" class="ng-hold" data-id="'+me.id+'" data-index="'+me.index+'"><span>连续点击两次 · 换牌</span></button>'}
+function cancelHold(){clearTimeout(tapTimer);tapTimer=null;if(tapElement){tapElement.classList.remove('holding');tapElement.querySelector('span').textContent='连续点击两次 · 换牌'}tapElement=null;tapAt=0;tapKey=''}
+document.addEventListener('click',e=>{let b=e.target.closest('.ng-hold');if(!b||busy)return;const id=b.dataset.id,index=Number(b.dataset.index),k=id+':'+index,now=Date.now();if(S?.phase!=='playing'||S.me?.id!==id||S.me?.index!==index)return;if(tapKey===k&&now-tapAt<=1200){cancelHold();if(navigator.vibrate)navigator.vibrate(60);act('hit',{id,index});return}cancelHold();tapElement=b;tapAt=now;tapKey=k;b.classList.add('holding');b.querySelector('span').textContent='再点一次 · 扣一命';tapTimer=setTimeout(cancelHold,1200)});
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.ng-hold'))e.preventDefault()});document.addEventListener('visibilitychange',cancelHold);window.addEventListener('blur',cancelHold);
 render();poll();setInterval(poll,700);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
