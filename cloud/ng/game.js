@@ -21,16 +21,23 @@ let me=s.me,p=s.players,phase=s.phase;
 if(!host){if(!me)o='<div class="center"><h1 class="title">害你在心口难开</h1><p class="sub">五张牌 · 五条命</p>'+form(false)+'<div style="margin-top:24px">'+home()+'</div></div>';
 else if(phase==='lobby')o='<div class="center"><div class="eyebrow">已入场</div><h1 class="title">'+esc(me.name)+'</h1><p class="sub">等待房主开始</p></div>';
 else if(phase==='finished')o='<div class="center"><h1 class="title">游戏结束</h1><div class="paper-wrap"><div class="tape">'+paw+'</div><div class="paper"><div class="paper-label">获胜者</div><div class="ngword">'+esc(s.winner)+'</div>'+hearts(me.lives)+'</div></div><p class="hint">等待下一局</p></div>';
-else o='<div class="center"><div class="eyebrow">'+esc(me.name)+'</div>'+paper(me)+(me.lives?btn('违规了 · 换下一张',"hit('"+me.id+"',"+me.index+")",'plain'):'')+'<p class="hint">屏幕朝外 · 不要偷看自己的牌</p></div>'}
+else o='<div class="center"><div class="eyebrow">'+esc(me.name)+'</div>'+paper(me)+(me.lives?holdButton(me):'')+'<p class="hint">屏幕朝外 · 不要偷看自己的牌</p></div>'}
 else{
 o='<div class="hosthead"><h1>害你在心口难开</h1><span class="badge">房主</span></div><div class="status">第 '+s.round+' 局 · '+({lobby:'等待入场',playing:'进行中',finished:'已结束'}[phase])+'</div><div style="margin-top:12px">'+home()+'</div>';
 o+='<div class="section"><div class="section-head"><h2>玩家名单</h2><span class="count">'+p.length+' / 8</span></div><div class="seat-grid">'+Array.from({length:8},(_,i)=>{let v=p[i];return v?'<div class="seat '+(!v.lives?'out ':'')+(me?.id===v.id?'self':'')+'"><b>'+esc(v.name)+'</b><small>'+(me?.id===v.id?'你 · ':'')+v.lives+' / 5 命</small>'+(phase==='lobby'?btn('移除',"act('kick',{id:'"+v.id+"'})",''):phase==='playing'&&v.lives?btn('−1 命',"hit('"+v.id+"',"+(5-v.lives)+")",''):'')+'</div>':'<div class="seat empty">＋</div>'}).join('')+'</div>'+btn('复制玩家入口','copy()','secondary')+'</div>';
 if(!me&&phase==='lobby')o+='<div class="section"><h2 style="margin-bottom:10px">我也参加</h2>'+form(true)+'</div>';
-if(me&&phase==='playing'){o+='<div class="section"><h2>我的卡牌</h2>'+btn('展示我的牌（屏幕朝外）','show=true;render()','secondary')+'</div>';if(show)o+='<div class="ngoverlay"><div class="center"><div class="eyebrow">'+esc(me.name)+'</div>'+paper(me)+(me.lives?btn('违规了 · 换下一张',"hit('"+me.id+"',"+me.index+")",'plain'):'')+btn('返回房主控制台','show=false;render()','plain')+'</div></div>'}
+if(me&&phase==='playing'){o+='<div class="section"><h2>我的卡牌</h2>'+btn('展示我的牌（屏幕朝外）','show=true;render()','secondary')+'</div>';if(show)o+='<div class="ngoverlay"><div class="center"><div class="eyebrow">'+esc(me.name)+'</div>'+paper(me)+(me.lives?holdButton(me):'')+btn('返回房主控制台','show=false;render()','plain')+'</div></div>'}
 let controls=phase==='lobby'?btn('随机发牌 · 开始游戏',"act('start')"):phase==='finished'?'<h2>获胜者：'+esc(s.winner)+'</h2>'+btn('开始新一局',"act('reset')"):btn('撤销上一次扣命',"act('undo')",'secondary')+btn('结束并结算',"if(confirm('现在结束？'))act('finish')",'secondary');
 controls+=btn('刷新对局（保留玩家）',"if(confirm('重新开始本局？'))act('reset')",'secondary')+btn('清空房间',"if(confirm('清除全部玩家？'))act('clear')",'plain danger');
 o+='<div class="section controls"><h2>游戏控制</h2>'+controls+'</div>';if(s.history.length)o+='<div class="section"><h2>扣命记录</h2>'+s.history.slice(-10).reverse().map(h=>'<div class="row"><span>'+esc(h.name)+'</span><span class="count">剩余 '+h.lives+' 命</span></div>').join('')+'</div>';
 }
-let name=$('name')?.value,focus=document.activeElement?.id;$('app').innerHTML=o;if($('name')&&name!==undefined){$('name').value=name;if(focus==='name')$('name').focus()}
+cancelHold();let name=$('name')?.value,focus=document.activeElement?.id;$('app').innerHTML=o;if($('name')&&name!==undefined){$('name').value=name;if(focus==='name')$('name').focus()}
 }
+
+let holdTimer=null,holdElement=null,holdStart=null;
+function holdButton(me){return '<button type="button" class="ng-hold" data-id="'+me.id+'" data-index="'+me.index+'"><span>长按 1 秒 · 扣一命 / 换牌</span></button>'}
+function cancelHold(){clearTimeout(holdTimer);holdTimer=null;if(holdElement)holdElement.classList.remove('holding');holdElement=null;holdStart=null}
+document.addEventListener('pointerdown',e=>{let b=e.target.closest('.ng-hold');if(!b||busy||!e.isPrimary||e.button!==0)return;e.preventDefault();cancelHold();holdElement=b;holdStart={x:e.clientX,y:e.clientY};b.classList.add('holding');try{b.setPointerCapture(e.pointerId)}catch(_){};const id=b.dataset.id,index=Number(b.dataset.index);holdTimer=setTimeout(()=>{cancelHold();if(S?.phase==='playing'&&S.me?.id===id&&S.me?.index===index&&!busy){if(navigator.vibrate)navigator.vibrate(60);act('hit',{id,index})}},1000)});
+document.addEventListener('pointermove',e=>{if(holdStart&&Math.hypot(e.clientX-holdStart.x,e.clientY-holdStart.y)>25)cancelHold()});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,cancelHold);document.addEventListener('contextmenu',e=>{if(e.target.closest('.ng-hold'))e.preventDefault()});document.addEventListener('visibilitychange',cancelHold);window.addEventListener('blur',cancelHold);
 render();poll();setInterval(poll,700);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
